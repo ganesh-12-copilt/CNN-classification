@@ -33,7 +33,7 @@
 
       <div class="container">
         <div class="upload-section">
-          <form action="{{ url_for('predict') }}" method="post" enctype="multipart/form-data" id="uploadForm">
+          <form action="/predict" method="post" enctype="multipart/form-data" id="uploadForm">
             <div class="upload-box">
               <div class="upload-icon">
                 <i class="fas fa-cloud-upload-alt"></i>
@@ -58,6 +58,8 @@
               <span>Analyze Image</span>
               <i class="fas fa-bolt"></i>
             </button>
+          </form>
+          <div id="resultContainer" class="result-section" style="display:none; margin-top: 2em;"></div>
           </form>
         </div>
 
@@ -149,6 +151,8 @@
       const previewContainer = document.getElementById('previewContainer');
       const previewImage = document.getElementById('previewImage');
       const fileName = document.getElementById('fileName');
+      const uploadForm = document.getElementById('uploadForm');
+      const resultContainer = document.getElementById('resultContainer');
 
       imageInput.addEventListener('change', function(e) {
         const file = e.target.files[0];
@@ -161,6 +165,41 @@
           };
           reader.readAsDataURL(file);
         }
+      });
+
+      // AJAX form submission for prediction
+      uploadForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const formData = new FormData(uploadForm);
+        resultContainer.style.display = 'none';
+        resultContainer.innerHTML = '<div style="text-align:center;">Analyzing image...</div>';
+        fetch('/predict', {
+          method: 'POST',
+          body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+          let html = '';
+          if (data.result) {
+            html += `<div class="result-card"><div class="result-content"><div class="result-left"><div class="image-display"><div class="image-frame"><img src="${data.img_url || ''}" alt="classified" /></div></div></div><div class="result-right"><div class="result-badge ${data.result === 'cat' ? 'cat-badge' : data.result === 'dog' ? 'dog-badge' : 'neither-badge'}"><i class="fas fa-${data.result === 'cat' ? 'cat' : data.result === 'dog' ? 'dog' : 'question-circle'}"></i><span>${data.result.toUpperCase()}</span></div><div class="confidence-section">`;
+            if (data.result === 'cat') {
+              html += '<p class="confidence-desc"><strong>This is a cat</strong></p>';
+            } else if (data.result === 'dog') {
+              html += '<p class="confidence-desc"><strong>This is a dog</strong></p>';
+            } else {
+              html += '<p class="confidence-desc"><strong>Neither dog nor cat</strong></p><p class="confidence-detail">Uncertain prediction - model not confident enough</p>';
+            }
+            html += `</div><div class="result-actions"><a href="/" class="action-btn primary-btn"><i class="fas fa-redo"></i> Test Another</a></div></div></div></div>`;
+          } else {
+            html = '<div style="color:red;">Prediction failed. Please try again.</div>';
+          }
+          resultContainer.innerHTML = html;
+          resultContainer.style.display = 'block';
+        })
+        .catch(() => {
+          resultContainer.innerHTML = '<div style="color:red;">Error occurred. Please try again.</div>';
+          resultContainer.style.display = 'block';
+        });
       });
 
       // Drag and drop
